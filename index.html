@@ -85,7 +85,49 @@
         .question { font-weight: bold; color: #2c3e50; margin-bottom: 8px; }
         .answer { margin-top: 0; color: #34495e; }
         .no-results { display: none; text-align: center; color: #e74c3c; padding: 20px; background: #fadbd8; border-radius: 8px;}
-        .mobile-menu-toggle { display: none; background: var(--orange-color); color: white; border: none; padding: 15px; font-size: 16px; width: 100%; text-align: left; cursor: pointer; font-weight: bold; }
+        /* Мобильная шапка: кнопка меню + название документа, закреплена сверху */
+        .mobile-header {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            height: 56px;
+            box-sizing: border-box;
+            background-color: var(--orange-color);
+            color: #fff;
+            padding: 0 12px;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        }
+        .mobile-menu-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.18);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 0 12px;
+            height: 36px;
+            min-width: 44px;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .mobile-menu-toggle:active { background: rgba(0,0,0,0.32); }
+        .mobile-page-title {
+            flex: 1;
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
         @media (max-width: 768px) {
     body {
         flex-direction: column;
@@ -94,7 +136,7 @@
         overflow-y: auto;
         overflow-x: hidden;
     }
-    .mobile-menu-toggle { display: block; flex-shrink: 0; }
+    .mobile-header { display: flex; }
     .sidebar { width: 100%; height: auto; max-height: 0; overflow: hidden; }
     .sidebar.open { max-height: 3500px; overflow-y: auto; }
     .main-content { height: auto; flex-grow: 1; overflow-y: visible; }
@@ -113,8 +155,12 @@
         min-height: 100dvh;
         overflow-y: auto;
         overflow-x: hidden;
+        padding-top: 56px;
+        box-sizing: border-box;
+        padding-top: 56px;
+        box-sizing: border-box;
     }
-    .mobile-menu-toggle { display: block; flex-shrink: 0; }
+    .mobile-header { display: flex; }
     .sidebar { width: 100%; height: auto; max-height: 0; overflow: hidden; }
     .sidebar.open { max-height: 3500px; overflow-y: auto; }
     .main-content { height: auto; flex-grow: 1; overflow-y: visible; }
@@ -128,7 +174,10 @@
 </head>
 <body>
 
-    <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰ Меню сайта</button>
+    <header class="mobile-header">
+        <button class="mobile-menu-toggle" onclick="toggleMobileMenu()" aria-label="Открыть меню">☰</button>
+        <span class="mobile-page-title" id="mobilePageTitle">Главная</span>
+    </header>
 
     <nav class="sidebar" id="sidebar">
         <div class="sidebar-header">
@@ -13941,72 +13990,102 @@
     </main>
 
     <script>
-        // Функция переключения страниц
-        function showPage(pageId, btn) {
-            // Скрываем все страницы
-            const pages = document.querySelectorAll('.page');
-            pages.forEach(page => page.classList.remove('active'));
-            
-            // Показываем выбранную
-            const activePage = document.getElementById(pageId);
-            if (activePage) {
-                activePage.classList.add('active');
-            }
+        (function () {
+    'use strict';
 
-            // Убираем класс active у всех кнопок меню
-            const buttons = document.querySelectorAll('.menu-btn, .submenu-btn, .sub-submenu-btn');
-            buttons.forEach(b => b.classList.remove('active'));
-            
-            // Добавляем класс active нажатой кнопке
-            if (btn) {
-                btn.classList.add('active');
-            }
+    var sidebar = document.getElementById('sidebar');
+    var toggleBtn = document.querySelector('.mobile-menu-toggle');
 
-            // На мобильных устройствах закрываем меню после выбора
-            if (window.innerWidth <= 768) {
-                document.getElementById('sidebar').classList.remove('open');
-            }
+    function isMobile() {
+        return window.matchMedia('(max-width: 768px)').matches ||
+               window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+    }
+
+    function closeMobileMenu() {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        if (toggleBtn) {
+            toggleBtn.textContent = '☰';
+            toggleBtn.setAttribute('aria-label', 'Открыть меню');
+        }
+    }
+
+    window.toggleMobileMenu = function () {
+        if (!sidebar) return;
+        var isOpen = sidebar.classList.toggle('open');
+        if (toggleBtn) {
+            toggleBtn.textContent = isOpen ? '✕' : '☰';
+            toggleBtn.setAttribute('aria-label', isOpen ? 'Закрыть меню' : 'Открыть меню');
+        }
+        /* При открытии меню прокручиваем к началу, чтобы меню было видно целиком */
+        if (isOpen && isMobile()) {
+            window.scrollTo(0, 0);
+        }
+    };
+
+    window.toggleMenu = function (submenuId, btn) {
+        var submenu = document.getElementById(submenuId);
+        if (!submenu) return;
+        var isOpen = submenu.classList.toggle('open');
+        if (btn) btn.classList.toggle('opened', isOpen);
+    };
+
+    window.showPage = function (pageId, btn) {
+        var pages = document.querySelectorAll('.page');
+        for (var i = 0; i < pages.length; i++) {
+            pages[i].classList.remove('active');
         }
 
-        // Функция открытия/закрытия выпадающих списков меню
-        function toggleMenu(menuId, btn) {
-            const submenu = document.getElementById(menuId);
-            if (submenu) {
-                submenu.classList.toggle('open');
-            }
-            if (btn) {
-                btn.classList.toggle('active');
-            }
+        var target = document.getElementById(pageId);
+        if (target) target.classList.add('active');
+
+        var buttons = document.querySelectorAll('.menu-btn, .submenu-btn, .sub-submenu-btn');
+        for (var j = 0; j < buttons.length; j++) {
+            buttons[j].classList.remove('active');
         }
+        if (btn) btn.classList.add('active');
 
-        // Функция для мобильного меню (кнопка "Меню сайта")
-        function toggleMobileMenu() {
-            const sidebar = document.getElementById('sidebar');
-            sidebar.classList.toggle('open');
-        }
-
-        // Функция поиска по вопросам
-        function filterQuestions() {
-            let input = document.getElementById('searchInput').value.toLowerCase();
-            let blocks = document.getElementsByClassName('qa-block');
-            let hasResults = false;
-
-            for (let i = 0; i < blocks.length; i++) {
-                let text = blocks[i].innerText.toLowerCase();
-                if (text.includes(input)) {
-                    blocks[i].style.display = "";
-                    hasResults = true;
-                } else {
-                    blocks[i].style.display = "none";
+        /* Раскрываем разделы меню, в которых находится выбранный документ */
+        if (btn) {
+            var subSub = btn.closest('.sub-submenu');
+            if (subSub) {
+                subSub.classList.add('open');
+                if (subSub.previousElementSibling) {
+                    subSub.previousElementSibling.classList.add('opened');
+                }
+                var sub = subSub.closest('.submenu');
+                if (sub) {
+                    sub.classList.add('open');
+                    if (sub.previousElementSibling) {
+                        sub.previousElementSibling.classList.add('opened');
+                    }
                 }
             }
-
-            // Показываем или скрываем блок "Ничего не найдено"
-            let noResultsBlock = document.getElementById('noResults');
-            if (noResultsBlock) {
-                noResultsBlock.style.display = hasResults ? "none" : "block";
-            }
         }
+
+        /* Обновляем название документа в мобильной шапке */
+        var titleEl = document.getElementById('mobilePageTitle');
+        if (titleEl && btn) {
+            var t = btn.textContent.replace(/[▼▲]/g, '').trim();
+            if (t) titleEl.textContent = t;
+        }
+
+        /* На мобильных закрываем меню, чтобы документ был виден */
+        if (isMobile()) {
+            closeMobileMenu();
+        }
+
+        var main = document.querySelector('.main-content');
+        if (main) main.scrollTop = 0;
+        window.scrollTo(0, 0);
+    };
+
+    window.addEventListener('orientationchange', function () {
+        setTimeout(function () {
+            if (!isMobile()) closeMobileMenu();
+        }, 200);
+    });
+})();
     </script>
 </body>
 </html>
